@@ -16,7 +16,20 @@ O servidor inicia em `http://127.0.0.1:3001`. A primeira rota, `GET /health`, re
 
 ## Banco de dados local
 
-O PostgreSQL do projeto usa a porta local `5433` para coexistir com outros bancos na porta padrão. Copie `.env.example` para `.env` e substitua `POSTGRES_PASSWORD` e a senha em `DATABASE_URL` por uma senha local aleatória igual nos dois campos. Gere uma com `openssl rand -hex 24`. Inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`. Depois, inicie a API com `npm run dev`.
+O PostgreSQL do projeto usa a porta local `5433` para coexistir com outros bancos na porta padrão. Copie `.env.example` para `.env` e substitua `POSTGRES_PASSWORD` e a senha em `DATABASE_URL` por uma senha local aleatória igual nos dois campos. Gere uma com `openssl rand -hex 24`. Gere também um valor para `JWT_SECRET` com `openssl rand -hex 32`. Inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`.
+
+Crie a primeira conta de acesso pelo terminal. O comando abaixo lê a senha sem mostrá-la na tela:
+
+```bash
+read -r -p "E-mail: " NEW_USER_EMAIL
+read -r -s -p "Senha (mínimo 12 caracteres): " NEW_USER_PASSWORD
+printf '\n'
+export NEW_USER_EMAIL NEW_USER_PASSWORD
+npm run users:create
+unset NEW_USER_EMAIL NEW_USER_PASSWORD
+```
+
+Depois, inicie a API com `npm run dev`. `GET /health` e `POST /auth/login` são públicos; produtos, estoque e pedidos exigem um token Bearer obtido no login. O token expira em 15 minutos.
 
 ## Criar a versão compilada
 

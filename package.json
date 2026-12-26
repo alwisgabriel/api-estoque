@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "db:migrate": "tsx scripts/migrate.ts",
+    "users:create": "tsx scripts/create-user.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test tests/orders.integration.test.ts"
   },
