@@ -10,6 +10,7 @@
 | --- | --- |
 | Cliente | Postman, painel administrativo ou aplicativo que envia uma requisição HTTP. |
 | Rotas HTTP | Recebem o método e o endereço, validam a entrada e traduzem resultados em respostas HTTP. |
+| Autenticação | Valida credenciais, emite JWT e exige token nas rotas de produto, estoque e pedido. |
 | Serviços | Coordenam os casos de uso; não conhecem HTTP nem detalhes de SQL. |
 | Repositórios | Implementam a leitura e escrita no PostgreSQL. O repositório de estoque também mantém a transação de saldo e saída atômica. |
 | PostgreSQL | Persiste produtos, movimentações e pedidos. |
@@ -50,6 +51,31 @@ Rotas implementadas neste módulo:
   "total": 0,
   "totalPages": 0
 }
+```
+
+## Autenticação
+
+`GET /health` e `POST /auth/login` são públicos. As demais rotas exigem `Authorization: Bearer <token>`. O login emite um JWT com validade de 15 minutos e limita tentativas a cinco por minuto. Senhas são armazenadas como hashes scrypt com salt aleatório; não existe cadastro público.
+
+Para criar uma conta local, use `npm run users:create` com `NEW_USER_EMAIL` e `NEW_USER_PASSWORD` definidos somente no ambiente do processo. `JWT_SECRET` fica no `.env` local, precisa ter pelo menos 32 bytes e não deve ser enviado ao Git. A configuração local não cria automaticamente uma conta.
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as Rota de autenticação
+    participant S as Serviço de autenticação
+    participant DB as PostgreSQL
+    C->>A: POST /auth/login com e-mail e senha
+    A->>S: valida formato e solicita login
+    S->>DB: busca usuário pelo e-mail
+    S->>S: verifica hash da senha
+    alt credenciais válidas
+        A-->>C: JWT Bearer com validade de 15 minutos
+        C->>A: requisição protegida com token
+        A->>A: verifica assinatura e expiração
+    else credenciais inválidas
+        A-->>C: 401 sem revelar qual campo falhou
+    end
 ```
 
 ## Pedidos
@@ -154,6 +180,7 @@ sequenceDiagram
 
 ```text
 src/
+  auth/               usuários, hash de senha, login e emissão de JWT
   db/                 conexão compartilhada com PostgreSQL
   products/           modelo, rotas e repositório de produtos
   stock/              modelo, rotas, serviço e repositório de estoque
@@ -168,8 +195,8 @@ O fluxo de dependências aponta para dentro: a rota depende do serviço e o serv
 
 ## Estado atual e próximos módulos
 
-A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação, consulta, listagem e cancelamento de pedidos, além de `GET /health`.
+A implementação atual tem autenticação, cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação, consulta, listagem e cancelamento de pedidos, além de `GET /health`.
 
-Os testes permanentes de validação e contrato HTTP rodam com `npm test`. O teste de integração das transações roda com `npm run test:integration` quando `TEST_DATABASE_URL` aponta para um PostgreSQL migrado. Use um banco separado para essa variável; o teste cria e remove registros temporários.
+Os testes permanentes de validação, autenticação e contrato HTTP rodam com `npm test`. O teste de integração das transações roda com `npm run test:integration` quando `TEST_DATABASE_URL` aponta para um PostgreSQL migrado. Use um banco separado para essa variável; o teste cria e remove registros temporários.
 
-Próximas decisões de produto e arquitetura: clientes, pagamentos e autenticação. Elas devem ser definidas antes de ampliar o modelo comercial ou publicar a API.
+Próximas decisões de produto e arquitetura: clientes e pagamentos. Elas devem ser definidas antes de ampliar o modelo comercial ou publicar a API.
