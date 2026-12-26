@@ -9,10 +9,9 @@
 | Componente | Responsabilidade |
 | --- | --- |
 | Cliente | Postman, painel administrativo ou aplicativo que envia uma requisição HTTP. |
-| Rotas HTTP | Recebem o método e o endereço, como `GET /products`, e encaminham a operação. |
-| Validação | Confere formato, tipos e campos obrigatórios antes de executar uma operação. |
-| Serviços | Aplicam as regras do negócio, como impedir um pedido maior que o saldo disponível. |
-| Repositórios | Leem e gravam registros no banco de dados. |
+| Rotas HTTP | Recebem o método e o endereço, validam a entrada e traduzem resultados em respostas HTTP. |
+| Serviços | Coordenam operações e regras do negócio sem depender de HTTP ou SQL. |
+| Repositórios | Executam consultas e gravações no PostgreSQL. |
 | PostgreSQL | Persiste produtos, movimentações e pedidos. |
 
 ## Fluxo de uma requisição
@@ -23,12 +22,52 @@
 4. O repositório consulta ou altera o banco de dados.
 5. A API responde com um código HTTP e dados JSON.
 
-## Regra central de estoque
+## Movimentações e saldo
 
-O saldo de um produto deve ser explicado por movimentações registradas. Entradas aumentam a quantidade e saídas diminuem. A confirmação de um pedido precisa verificar e reservar o saldo de forma consistente, mesmo quando dois pedidos chegam ao mesmo tempo.
+Cada movimentação pertence a um produto, tem tipo `IN` ou `OUT`, quantidade inteira positiva e data de criação. Movimentações são registros permanentes. Uma correção futura será feita com outra movimentação, preservando o histórico.
+
+O saldo é calculado como a soma das entradas menos a soma das saídas. Não há uma segunda quantidade independente no produto.
+
+Para registrar uma saída, o serviço inicia uma transação, bloqueia a linha do produto, calcula o saldo e só grava a movimentação se houver unidades suficientes. O bloqueio serializa operações simultâneas sobre o mesmo produto. A consulta do saldo e a gravação da saída ficam na mesma transação.
+
+Rotas planejadas para este módulo:
+
+| Método e endereço | Resultado |
+| --- | --- |
+| `POST /products/:productId/movements` | Registra entrada ou saída. |
+| `GET /products/:productId/movements` | Lista o histórico do produto. |
+| `GET /products/:productId/stock` | Calcula e retorna o saldo atual. |
+
+## Fluxo de uma saída
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant R as Rota HTTP
+    participant S as Serviço de estoque
+    participant Repo as Repositório PostgreSQL
+    participant DB as PostgreSQL
+    C->>R: POST movimentação OUT
+    R->>R: valida tipo e quantidade
+    R->>S: registra saída do produto
+    S->>Repo: inicia operação transacional
+    Repo->>DB: bloqueia produto e calcula saldo
+    DB-->>Repo: saldo atual
+    alt saldo suficiente
+        Repo->>DB: grava movimentação
+        DB-->>Repo: movimentação criada
+        Repo-->>S: saldo atualizado
+        S-->>R: sucesso
+        R-->>C: 201 Created
+    else saldo insuficiente
+        Repo-->>S: saldo insuficiente
+        S-->>R: conflito de estoque
+        R-->>C: 409 Conflict
+    end
+```
 
 ## Estado atual e próximos módulos
 
-A implementação atual inicia o Fastify e oferece `GET /health`. A arquitetura descreve o destino do MVP. Os módulos de produtos, movimentações, pedidos, serviços, repositórios e PostgreSQL ainda serão construídos.
+A implementação atual tem cadastro e listagem de produtos persistidos no PostgreSQL, além de `GET /health`. Movimentações e pedidos ainda serão implementados.
 
-Ordem prevista: produtos, movimentações, consulta de saldo, pedidos, persistência, validações, testes e publicação.
+Ordem prevista: movimentações e saldo, pedidos integrados ao estoque, validações, testes e publicação.
