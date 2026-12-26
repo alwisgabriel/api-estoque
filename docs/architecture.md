@@ -186,9 +186,12 @@ src/
   stock/              modelo, rotas, serviço e repositório de estoque
   orders/             modelo, rotas, serviço e repositório de pedidos
   server.ts           composição das dependências e inicialização HTTP
+  db/migrate.ts       executor de migrações para desenvolvimento e produção
+  auth/create-user.ts criação local de contas sem rota pública de cadastro
 migrations/           mudanças versionadas do esquema do banco
-scripts/migrate.ts    aplica migrações ainda não registradas
 docs/                 documentação e diagramas
+Dockerfile            imagem Node de produção
+compose.production.yaml API e PostgreSQL em uma rede privada
 ```
 
 O fluxo de dependências aponta para dentro: a rota depende do serviço e o serviço depende de uma interface de repositório. `PostgresStockRepository` implementa essa interface com SQL. `server.ts` conecta as implementações concretas. Assim, regras de resposta HTTP ficam fora do acesso ao banco.
@@ -199,4 +202,8 @@ A implementação atual tem autenticação, cadastro e listagem de produtos, mov
 
 Os testes permanentes de validação, autenticação e contrato HTTP rodam com `npm test`. O teste de integração das transações roda com `npm run test:integration` quando `TEST_DATABASE_URL` aponta para um PostgreSQL migrado. Use um banco separado para essa variável; o teste cria e remove registros temporários.
 
-Próximas decisões de produto e arquitetura: clientes e pagamentos. Elas devem ser definidas antes de ampliar o modelo comercial ou publicar a API.
+## Operação e publicação
+
+`compose.production.yaml` publica a API no loopback do servidor e não publica a porta do PostgreSQL. Um proxy HTTPS deve ficar na frente da API para tráfego público. As migrações e a criação da conta inicial usam os arquivos compilados no contêiner. Backups do volume PostgreSQL precisam ser configurados separadamente.
+
+Próximas decisões de produto e arquitetura: escolher o servidor e configurar proxy HTTPS, backups e monitoramento antes de usar dados reais; clientes e pagamentos podem ser definidos depois.
