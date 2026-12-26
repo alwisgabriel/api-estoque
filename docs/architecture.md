@@ -38,6 +38,20 @@ Rotas implementadas neste módulo:
 | `GET /products/:productId/movements` | Lista o histórico do produto. |
 | `GET /products/:productId/stock` | Calcula e retorna o saldo atual. |
 
+## Pedidos
+
+Um pedido recebe de 1 a 50 produtos distintos, com quantidade de até 1.000 unidades por item. A API consulta os preços atuais e grava uma cópia do nome, SKU e preço em cada item. Assim, alterações futuras no cadastro do produto não reescrevem o recibo antigo.
+
+Ao criar o pedido, o repositório bloqueia as linhas de produto em ordem estável, valida existência, status ativo e saldo. Se qualquer item falhar, a transação é desfeita inteira. Se todos passarem, grava cabeçalho e itens do pedido e registra uma saída de estoque ligada ao pedido. A criação do pedido e a baixa do estoque confirmam juntas ou não confirmam.
+
+Pedidos são imutáveis neste MVP. Ainda não há cancelamento, devolução, cliente ou pagamento. Uma futura devolução deve ser um caso de uso explícito que gere entradas de estoque e preserve o histórico.
+
+| Método e endereço | Resultado |
+| --- | --- |
+| `POST /orders` | Cria pedido e baixa estoque na mesma transação. |
+| `GET /orders?limit=50` | Lista resumos recentes; limite de 1 a 100. |
+| `GET /orders/:orderId` | Retorna pedido e itens com preços registrados. |
+
 ## Fluxo de uma saída
 
 ```mermaid
@@ -66,6 +80,33 @@ sequenceDiagram
     end
 ```
 
+## Fluxo de criação de pedido
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant R as Rota HTTP
+    participant S as Serviço de pedidos
+    participant Repo as Repositório PostgreSQL
+    participant DB as PostgreSQL
+    C->>R: POST /orders com itens
+    R->>R: valida IDs, quantidades e duplicados
+    R->>S: cria pedido
+    S->>Repo: solicita criação atômica
+    Repo->>DB: bloqueia produtos em ordem estável
+    Repo->>DB: calcula saldo e verifica produtos ativos
+    alt todos os itens são válidos e têm saldo
+        Repo->>DB: grava pedido e snapshots dos itens
+        Repo->>DB: grava saídas vinculadas ao pedido
+        Repo->>DB: COMMIT
+        Repo-->>R: pedido criado
+        R-->>C: 201 Created
+    else produto inválido ou saldo insuficiente
+        Repo->>DB: ROLLBACK
+        R-->>C: 404 ou 409
+    end
+```
+
 ## Estrutura de pastas
 
 ```text
@@ -73,6 +114,7 @@ src/
   db/                 conexão compartilhada com PostgreSQL
   products/           modelo, rotas e repositório de produtos
   stock/              modelo, rotas, serviço e repositório de estoque
+  orders/             modelo, rotas, serviço e repositório de pedidos
   server.ts           composição das dependências e inicialização HTTP
 migrations/           mudanças versionadas do esquema do banco
 scripts/migrate.ts    aplica migrações ainda não registradas
@@ -83,6 +125,6 @@ O fluxo de dependências aponta para dentro: a rota depende do serviço e o serv
 
 ## Estado atual e próximos módulos
 
-A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, além de `GET /health`. Pedidos ainda serão implementados.
+A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação e consulta de pedidos, além de `GET /health`.
 
-Ordem prevista: movimentações e saldo, pedidos integrados ao estoque, validações, testes e publicação.
+Ordem prevista: completar o ciclo de vida do pedido (cancelamento/devolução), ampliar filtros e paginação, adicionar testes automatizados e então preparar publicação.
