@@ -56,16 +56,16 @@
   <path d="M342 422h-31" fill="none" stroke="#8098b8" stroke-width="1.5" marker-end="url(#arrow)"/><text x="313" y="447" class="flow">resposta</text>
 
   <rect x="76" y="690" width="1288" height="137" rx="18" fill="#1c283a" stroke="#34445c"/>
-  <text x="103" y="730" class="eyebrow">FLUXO DE UM PEDIDO</text>
+  <text x="103" y="730" class="eyebrow">FLUXO DE UMA MOVIMENTAÇÃO DE ESTOQUE</text>
   <g>
     <rect x="103" y="755" width="185" height="43" rx="9" fill="#29374b"/><text x="126" y="782" class="body">Cliente envia</text>
     <path d="M291 777h58" stroke="#879bb7" stroke-width="2" marker-end="url(#arrow)"/>
-    <rect x="361" y="755" width="195" height="43" rx="9" fill="#29374b"/><text x="384" y="782" class="body">API valida os dados</text>
+    <rect x="361" y="755" width="195" height="43" rx="9" fill="#29374b"/><text x="384" y="782" class="body">Rota valida</text>
     <path d="M559 777h58" stroke="#879bb7" stroke-width="2" marker-end="url(#arrow)"/>
-    <rect x="629" y="755" width="220" height="43" rx="9" fill="#463b70"/><text x="650" y="782" class="body">Regra confere saldo</text>
+    <rect x="629" y="755" width="220" height="43" rx="9" fill="#463b70"/><text x="650" y="782" class="body">Serviço coordena</text>
     <path d="M852 777h58" stroke="#879bb7" stroke-width="2" marker-end="url(#arrow)"/>
-    <rect x="923" y="755" width="185" height="43" rx="9" fill="#165464"/><text x="946" y="782" class="body">Banco registra</text>
+    <rect x="923" y="755" width="185" height="43" rx="9" fill="#463b70"/><text x="946" y="782" class="body">Repo confere saldo</text>
     <path d="M1111 777h58" stroke="#879bb7" stroke-width="2" marker-end="url(#arrow)"/>
-    <rect x="1181" y="755" width="156" height="43" rx="9" fill="#29374b"/><text x="1203" y="782" class="body">API responde</text>
+    <rect x="1181" y="755" width="156" height="43" rx="9" fill="#165464"/><text x="1203" y="782" class="body">Banco grava</text>
   </g>
 </svg>

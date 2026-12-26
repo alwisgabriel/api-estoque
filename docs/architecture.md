@@ -10,8 +10,8 @@
 | --- | --- |
 | Cliente | Postman, painel administrativo ou aplicativo que envia uma requisição HTTP. |
 | Rotas HTTP | Recebem o método e o endereço, validam a entrada e traduzem resultados em respostas HTTP. |
-| Serviços | Coordenam operações e regras do negócio sem depender de HTTP ou SQL. |
-| Repositórios | Executam consultas e gravações no PostgreSQL. |
+| Serviços | Coordenam os casos de uso; não conhecem HTTP nem detalhes de SQL. |
+| Repositórios | Implementam a leitura e escrita no PostgreSQL. O repositório de estoque também mantém a transação de saldo e saída atômica. |
 | PostgreSQL | Persiste produtos, movimentações e pedidos. |
 
 ## Fluxo de uma requisição
@@ -28,9 +28,9 @@ Cada movimentação pertence a um produto, tem tipo `IN` ou `OUT`, quantidade in
 
 O saldo é calculado como a soma das entradas menos a soma das saídas. Não há uma segunda quantidade independente no produto.
 
-Para registrar uma saída, o serviço inicia uma transação, bloqueia a linha do produto, calcula o saldo e só grava a movimentação se houver unidades suficientes. O bloqueio serializa operações simultâneas sobre o mesmo produto. A consulta do saldo e a gravação da saída ficam na mesma transação.
+Para registrar uma saída, o repositório inicia uma transação, bloqueia a linha do produto, calcula o saldo e só grava a movimentação se houver unidades suficientes. O bloqueio serializa operações simultâneas sobre o mesmo produto. A consulta do saldo e a gravação da saída ficam na mesma transação. O serviço coordena a operação e a rota converte o resultado para HTTP.
 
-Rotas planejadas para este módulo:
+Rotas implementadas neste módulo:
 
 | Método e endereço | Resultado |
 | --- | --- |
@@ -66,8 +66,23 @@ sequenceDiagram
     end
 ```
 
+## Estrutura de pastas
+
+```text
+src/
+  db/                 conexão compartilhada com PostgreSQL
+  products/           modelo, rotas e repositório de produtos
+  stock/              modelo, rotas, serviço e repositório de estoque
+  server.ts           composição das dependências e inicialização HTTP
+migrations/           mudanças versionadas do esquema do banco
+scripts/migrate.ts    aplica migrações ainda não registradas
+docs/                 documentação e diagramas
+```
+
+O fluxo de dependências aponta para dentro: a rota depende do serviço e o serviço depende de uma interface de repositório. `PostgresStockRepository` implementa essa interface com SQL. `server.ts` conecta as implementações concretas. Assim, regras de resposta HTTP ficam fora do acesso ao banco.
+
 ## Estado atual e próximos módulos
 
-A implementação atual tem cadastro e listagem de produtos persistidos no PostgreSQL, além de `GET /health`. Movimentações e pedidos ainda serão implementados.
+A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, além de `GET /health`. Pedidos ainda serão implementados.
 
 Ordem prevista: movimentações e saldo, pedidos integrados ao estoque, validações, testes e publicação.
