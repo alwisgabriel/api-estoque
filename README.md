@@ -16,7 +16,7 @@ O servidor inicia em `http://127.0.0.1:3001`. A primeira rota, `GET /health`, re
 
 ## Banco de dados local
 
-Copie `.env.example` para `.env`, inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`. Depois, inicie a API com `npm run dev`.
+O PostgreSQL do projeto usa a porta local `5433` para coexistir com outros bancos na porta padrão. Copie `.env.example` para `.env`, inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`. Depois, inicie a API com `npm run dev`.
 
 ## Criar a versão compilada
 
