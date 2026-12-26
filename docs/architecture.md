@@ -38,6 +38,20 @@ Rotas implementadas neste módulo:
 | `GET /products/:productId/movements` | Lista o histórico do produto. |
 | `GET /products/:productId/stock` | Calcula e retorna o saldo atual. |
 
+## Listagem de produtos
+
+`GET /products` aceita `search` (trecho do nome ou SKU), `active=true|false`, `page` e `pageSize`. A página começa em 1; o tamanho padrão é 20 e o máximo é 100.
+
+```json
+{
+  "items": [],
+  "page": 1,
+  "pageSize": 20,
+  "total": 0,
+  "totalPages": 0
+}
+```
+
 ## Pedidos
 
 Um pedido recebe de 1 a 50 produtos distintos, com quantidade de até 1.000 unidades por item. A API consulta os preços atuais e grava uma cópia do nome, SKU e preço em cada item. Assim, alterações futuras no cadastro do produto não reescrevem o recibo antigo.
@@ -49,7 +63,7 @@ Pedidos começam com status `CONFIRMED`. O cancelamento muda o status para `CANC
 | Método e endereço | Resultado |
 | --- | --- |
 | `POST /orders` | Cria pedido e baixa estoque na mesma transação. |
-| `GET /orders?limit=50` | Lista resumos recentes; limite de 1 a 100. |
+| `GET /orders?status=CONFIRMED&page=1&pageSize=20` | Filtra por status e lista resumos em páginas de até 100 itens. |
 | `GET /orders/:orderId` | Retorna pedido e itens com preços registrados. |
 | `POST /orders/:orderId/cancel` | Cancela o pedido e repõe todas as unidades em uma transação. |
 
@@ -156,4 +170,6 @@ O fluxo de dependências aponta para dentro: a rota depende do serviço e o serv
 
 A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação, consulta, listagem e cancelamento de pedidos, além de `GET /health`.
 
-Ordem prevista: ampliar filtros e paginação, adicionar testes automatizados e então preparar publicação.
+Os testes permanentes de validação e contrato HTTP rodam com `npm test`. O teste de integração das transações roda com `npm run test:integration` quando `TEST_DATABASE_URL` aponta para um PostgreSQL migrado. Use um banco separado para essa variável; o teste cria e remove registros temporários.
+
+Próximas decisões de produto e arquitetura: clientes, pagamentos e autenticação. Elas devem ser definidas antes de ampliar o modelo comercial ou publicar a API.
