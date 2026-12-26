@@ -1,0 +1,38 @@
+import { z } from "zod";
+
+export const createOrderSchema = z.object({
+  items: z.array(z.object({
+    productId: z.uuid(),
+    quantity: z.number().int().min(1).max(1_000),
+  }).strict()).min(1).max(50).superRefine((items, context) => {
+    const ids = new Set<string>();
+    items.forEach((item, index) => {
+      if (ids.has(item.productId)) {
+        context.addIssue({ code: "custom", path: [index, "productId"], message: "Produto repetido no pedido." });
+      }
+      ids.add(item.productId);
+    });
+  }),
+}).strict();
+
+export const orderListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+}).strict();
+
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type OrderItemInput = CreateOrderInput["items"][number];
+
+export type OrderItem = OrderItemInput & {
+  name: string;
+  sku: string;
+  unitPriceInCents: number;
+  lineTotalInCents: number;
+};
+
+export type OrderSummary = {
+  id: string;
+  totalInCents: number;
+  createdAt: string;
+};
+
+export type Order = OrderSummary & { items: OrderItem[] };

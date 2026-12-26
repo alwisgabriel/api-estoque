@@ -7,6 +7,7 @@ type MovementRow = {
   product_id: string;
   type: "IN" | "OUT";
   quantity: number;
+  order_id: string | null;
   created_at: Date;
 };
 
@@ -16,6 +17,7 @@ function toMovement(row: MovementRow): StockMovement {
   return {
     id: row.id,
     productId: row.product_id,
+    orderId: row.order_id,
     type: row.type,
     quantity: row.quantity,
     createdAt: row.created_at.toISOString(),
@@ -57,7 +59,7 @@ export class PostgresStockRepository implements StockRepository {
       const movementResult = await client.query<MovementRow>(`
         INSERT INTO stock_movements (product_id, type, quantity)
         VALUES ($1, $2, $3)
-        RETURNING id, product_id, type, quantity, created_at
+        RETURNING id, product_id, type, quantity, order_id, created_at
       `, [productId, input.type, input.quantity]);
       const row = movementResult.rows[0];
 
@@ -82,7 +84,7 @@ export class PostgresStockRepository implements StockRepository {
     if (!product.rowCount) return null;
 
     const result = await this.pool.query<MovementRow>(`
-      SELECT id, product_id, type, quantity, created_at
+      SELECT id, product_id, type, quantity, order_id, created_at
       FROM stock_movements
       WHERE product_id = $1
       ORDER BY created_at, id

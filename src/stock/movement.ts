@@ -10,6 +10,7 @@ export type CreateMovementInput = z.infer<typeof createMovementSchema>;
 export type StockMovement = CreateMovementInput & {
   id: string;
   productId: string;
+  orderId: string | null;
   createdAt: string;
 };
 
