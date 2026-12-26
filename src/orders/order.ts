@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "../shared/pagination.js";
 
 export const createOrderSchema = z.object({
   items: z.array(z.object({
@@ -15,13 +16,14 @@ export const createOrderSchema = z.object({
   }),
 }).strict();
 
-export const orderListQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+export const orderListQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
 }).strict();
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type OrderItemInput = CreateOrderInput["items"][number];
 export type OrderStatus = "CONFIRMED" | "CANCELLED";
+export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
 
 export type OrderItem = OrderItemInput & {
   name: string;

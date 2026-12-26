@@ -1,4 +1,5 @@
-import type { CreateOrderInput, Order, OrderSummary } from "./order.js";
+import type { Page } from "../shared/pagination.js";
+import type { CreateOrderInput, Order, OrderListQuery, OrderSummary } from "./order.js";
 
 export type CreateOrderResult =
   | { status: "created"; order: Order }
@@ -10,7 +11,7 @@ export type CancelOrderResult = { status: "cancelled"; order: Order } | { status
 
 export interface OrderRepository {
   create(input: CreateOrderInput): Promise<CreateOrderResult>;
-  list(limit: number): Promise<OrderSummary[]>;
+  list(query: OrderListQuery): Promise<Page<OrderSummary>>;
   getById(orderId: string): Promise<Order | null>;
   cancel(orderId: string): Promise<CancelOrderResult>;
 }

@@ -1,4 +1,5 @@
-import type { CreateOrderInput, Order, OrderSummary } from "./order.js";
+import type { CreateOrderInput, Order, OrderListQuery, OrderSummary } from "./order.js";
+import type { Page } from "../shared/pagination.js";
 import type { CancelOrderResult, CreateOrderResult, OrderRepository } from "./order-repository.js";
 
 export class OrderService {
@@ -8,8 +9,8 @@ export class OrderService {
     return this.repository.create(input);
   }
 
-  list(limit: number): Promise<OrderSummary[]> {
-    return this.repository.list(limit);
+  list(query: OrderListQuery): Promise<Page<OrderSummary>> {
+    return this.repository.list(query);
   }
 
   getById(orderId: string): Promise<Order | null> {

@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import type { CreateOrderInput, Order, OrderItem, OrderStatus, OrderSummary } from "./order.js";
+import { createPage, type Page } from "../shared/pagination.js";
+import type { CreateOrderInput, Order, OrderItem, OrderListQuery, OrderStatus, OrderSummary } from "./order.js";
 import type { CancelOrderResult, CreateOrderResult, OrderRepository } from "./order-repository.js";
 
 type ProductRow = {
@@ -150,14 +151,26 @@ export class PostgresOrderRepository implements OrderRepository {
     }
   }
 
-  async list(limit: number): Promise<OrderSummary[]> {
+  async list(query: OrderListQuery): Promise<Page<OrderSummary>> {
+    const values: string[] = [];
+    const where = query.status ? "WHERE status = $1" : "";
+    if (query.status) values.push(query.status);
+
+    const totalResult = await this.pool.query<{ total: number }>(`
+      SELECT COUNT(*)::int AS total
+      FROM orders
+      ${where}
+    `, values);
+    const total = totalResult.rows[0]?.total ?? 0;
+    const pageValues: Array<string | number> = [...values, query.pageSize, (query.page - 1) * query.pageSize];
     const result = await this.pool.query<OrderRow>(`
       SELECT id, status, total_in_cents, created_at, cancelled_at
       FROM orders
+      ${where}
       ORDER BY created_at DESC, id DESC
-      LIMIT $1
-    `, [limit]);
-    return result.rows.map(toSummary);
+      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+    `, pageValues);
+    return createPage(result.rows.map(toSummary), query.page, query.pageSize, total);
   }
 
   async getById(orderId: string): Promise<Order | null> {

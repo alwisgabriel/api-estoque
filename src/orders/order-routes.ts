@@ -50,12 +50,12 @@ export async function orderRoutes(app: FastifyInstance, options: OrderRoutesOpti
     const query = orderListQuerySchema.safeParse(request.query);
     if (!query.success) {
       return reply.code(400).send({
-        error: "INVALID_LIMIT",
-        message: "O limite deve ser um número inteiro entre 1 e 100.",
+        error: "INVALID_ORDER_FILTER",
+        message: "Confira status, página e tamanho da página (1 a 100).",
       });
     }
 
-    return service.list(query.data.limit);
+    return service.list(query.data);
   });
 
   app.get<{ Params: { orderId: string } }>("/orders/:orderId", async (request, reply) => {
