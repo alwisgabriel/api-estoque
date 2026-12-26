@@ -7,8 +7,10 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "db:migrate": "tsx scripts/migrate.ts",
-    "users:create": "tsx scripts/create-user.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:prod": "node dist/db/migrate.js",
+    "users:create": "tsx src/auth/create-user.ts",
+    "users:create:prod": "node dist/auth/create-user.js",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test tests/orders.integration.test.ts"
   },

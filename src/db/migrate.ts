@@ -29,7 +29,7 @@ try {
     const applied = await pool.query("SELECT name FROM schema_migrations WHERE name = $1", [name]);
     if (applied.rowCount) continue;
 
-    const migration = await readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8");
+    const migration = await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8");
     const client = await pool.connect();
 
     try {

@@ -1,8 +1,8 @@
 import "dotenv/config";
-import { createUserSchema } from "../src/auth/user.js";
-import { AuthService } from "../src/auth/auth-service.js";
-import { PostgresAuthRepository } from "../src/auth/postgres-auth-repository.js";
-import { database } from "../src/db/pool.js";
+import { createUserSchema } from "./user.js";
+import { AuthService } from "./auth-service.js";
+import { PostgresAuthRepository } from "./postgres-auth-repository.js";
+import { database } from "../db/pool.js";
 
 const result = createUserSchema.safeParse({
   email: process.env.NEW_USER_EMAIL,
