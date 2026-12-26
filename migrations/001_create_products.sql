@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL,
+  sku VARCHAR(64) NOT NULL UNIQUE,
+  price_in_cents INTEGER NOT NULL CHECK (price_in_cents >= 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -14,6 +14,10 @@ npm run dev
 
 O servidor inicia em `http://127.0.0.1:3001`. A primeira rota, `GET /health`, responde com `{ "status": "ok" }` para indicar que a API está em execução.
 
+## Banco de dados local
+
+Copie `.env.example` para `.env`, inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`.
+
 ## Criar a versão compilada
 
 ```bash
