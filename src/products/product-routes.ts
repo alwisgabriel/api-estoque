@@ -9,7 +9,7 @@ type ProductRoutesOptions = {
 export async function productRoutes(app: FastifyInstance, options: ProductRoutesOptions) {
   const { repository } = options;
   app.get("/products", async () => {
-    return repository.list();
+    return await repository.list();
   });
 
   app.post("/products", async (request, reply) => {
@@ -22,7 +22,7 @@ export async function productRoutes(app: FastifyInstance, options: ProductRoutes
       });
     }
 
-    const product = repository.create(result.data);
+    const product = await repository.create(result.data);
 
     if (!product) {
       return reply.code(409).send({
