@@ -12,6 +12,7 @@ const pool = new Pool({ connectionString: databaseUrl });
 const migrations = [
   "001_create_products.sql",
   "002_create_stock_movements.sql",
+  "003_create_orders.sql",
 ];
 
 try {
