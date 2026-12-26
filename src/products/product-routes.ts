@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createProductSchema } from "./product.js";
+import { createProductSchema, productListQuerySchema } from "./product.js";
 import type { ProductRepository } from "./product-repository.js";
 
 type ProductRoutesOptions = {
@@ -8,8 +8,16 @@ type ProductRoutesOptions = {
 
 export async function productRoutes(app: FastifyInstance, options: ProductRoutesOptions) {
   const { repository } = options;
-  app.get("/products", async () => {
-    return await repository.list();
+  app.get("/products", async (request, reply) => {
+    const query = productListQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return reply.code(400).send({
+        error: "INVALID_PRODUCT_FILTER",
+        message: "Confira busca, status e paginação. pageSize deve estar entre 1 e 100.",
+      });
+    }
+
+    return repository.list(query.data);
   });
 
   app.post("/products", async (request, reply) => {

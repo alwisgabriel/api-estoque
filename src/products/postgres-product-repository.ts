@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import type { CreateProductInput, Product } from "./product.js";
+import { createPage, type Page } from "../shared/pagination.js";
+import type { CreateProductInput, Product, ProductListQuery } from "./product.js";
 import type { ProductRepository } from "./product-repository.js";
 
 type ProductRow = {
@@ -25,14 +26,36 @@ function toProduct(row: ProductRow): Product {
 export class PostgresProductRepository implements ProductRepository {
   constructor(private readonly pool: Pool) {}
 
-  async list(): Promise<Product[]> {
+  async list(query: ProductListQuery): Promise<Page<Product>> {
+    const conditions: string[] = [];
+    const values: Array<string | boolean> = [];
+
+    if (query.search) {
+      values.push(`%${query.search}%`);
+      conditions.push(`(name ILIKE $${values.length} OR sku ILIKE $${values.length})`);
+    }
+    if (query.active !== undefined) {
+      values.push(query.active);
+      conditions.push(`active = $${values.length}`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+    const totalResult = await this.pool.query<{ total: number }>(`
+      SELECT COUNT(*)::int AS total
+      FROM products
+      ${where}
+    `, values);
+    const total = totalResult.rows[0]?.total ?? 0;
+    const pageValues = [...values, query.pageSize, (query.page - 1) * query.pageSize];
     const result = await this.pool.query<ProductRow>(`
       SELECT id, name, sku, price_in_cents, active, created_at
       FROM products
+      ${where}
       ORDER BY created_at, id
-    `);
+      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+    `, pageValues);
 
-    return result.rows.map(toProduct);
+    return createPage(result.rows.map(toProduct), query.page, query.pageSize, total);
   }
 
   async create(input: CreateProductInput): Promise<Product | null> {
