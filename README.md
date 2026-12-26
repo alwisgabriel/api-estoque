@@ -1,63 +1,87 @@
-# API de estoque e pedidos
+# Entre Prateleiras — API de Estoque e Pedidos
 
-Projeto de aprendizagem para organizar produtos, registrar movimentações de estoque e validar pedidos.
+API REST para pequenos comércios, construída como projeto de portfólio e aprendizagem. O foco do MVP é manter o saldo consistente enquanto produtos recebem movimentações e pedidos são criados ou cancelados.
 
-## Arquitetura
+**English:** A TypeScript REST API for small retailers. It demonstrates transactional inventory updates, order creation and cancellation, PostgreSQL persistence, and JWT authentication.
 
-O desenho da arquitetura, o papel de cada camada e o fluxo de uma requisição estão em [`docs/architecture.md`](docs/architecture.md). O diagrama visual está em [`docs/architecture.svg`](docs/architecture.svg).
+![Diagrama da arquitetura](docs/architecture.svg)
 
-## Iniciar em desenvolvimento
+## O que demonstra
+
+- Cadastro e busca de produtos, com SKU único.
+- Histórico permanente de entradas e saídas; o saldo é calculado a partir dessas movimentações.
+- Pedidos com cópia do nome, SKU e preço dos produtos no momento da compra.
+- Transações PostgreSQL com bloqueio de linhas para evitar vendas acima do saldo disponível.
+- Cancelamento idempotente: a primeira chamada repõe o estoque; chamadas repetidas não duplicam a reposição.
+- Login com senhas armazenadas em hash scrypt, JWT de 15 minutos e limite de tentativas.
+- Testes de validação, rotas e fluxo transacional.
+
+## Tecnologias
+
+`Node.js 24` · `TypeScript` · `Fastify 5` · `PostgreSQL 17` · `Zod` · `JWT` · `Docker Compose`
+
+## Rotas principais
+
+| Método | Rota | Acesso |
+| --- | --- | --- |
+| `GET` | `/health` | Público |
+| `POST` | `/auth/login` | Público; até 5 tentativas por minuto |
+| `GET`, `POST` | `/products` | Bearer token |
+| `POST`, `GET` | `/products/:productId/movements` | Bearer token |
+| `GET` | `/products/:productId/stock` | Bearer token |
+| `POST`, `GET` | `/orders` | Bearer token |
+| `GET` | `/orders/:orderId` | Bearer token |
+| `POST` | `/orders/:orderId/cancel` | Bearer token |
+
+As listagens de produtos e pedidos aceitam filtros e paginação. Consulte os parâmetros e a arquitetura em [`docs/architecture.md`](docs/architecture.md).
+
+## Rodar localmente
+
+1. Instale Node.js 24 e Docker.
+2. Copie `.env.example` para `.env`. Defina `POSTGRES_PASSWORD` e `DATABASE_URL` com a mesma senha aleatória; `openssl rand -hex 24` gera uma senha hexadecimal. Gere `JWT_SECRET` com `openssl rand -hex 32`.
+3. Inicie o PostgreSQL e aplique as migrações:
+
+   ```bash
+   docker compose up -d database
+   npm run db:migrate
+   ```
+
+4. Crie a primeira conta. A senha é digitada sem aparecer no terminal:
+
+   ```bash
+   read -r -p "E-mail: " NEW_USER_EMAIL
+   read -r -s -p "Senha (mínimo 12 caracteres): " NEW_USER_PASSWORD
+   printf '\n'
+   export NEW_USER_EMAIL NEW_USER_PASSWORD
+   npm run users:create
+   unset NEW_USER_EMAIL NEW_USER_PASSWORD
+   ```
+
+5. Inicie a API:
+
+   ```bash
+   npm run dev
+   ```
+
+A API local fica em `http://127.0.0.1:3001`. Faça `POST /auth/login` com e-mail e senha; envie o token retornado em `Authorization: Bearer <token>` nas demais rotas.
+
+## Verificações
 
 ```bash
-npm run dev
-```
-
-O servidor inicia em `http://127.0.0.1:3001`. A primeira rota, `GET /health`, responde com `{ "status": "ok" }` para indicar que a API está em execução.
-
-## Banco de dados local
-
-O PostgreSQL do projeto usa a porta local `5433` para coexistir com outros bancos na porta padrão. Copie `.env.example` para `.env` e substitua `POSTGRES_PASSWORD` e a senha em `DATABASE_URL` por uma senha local aleatória igual nos dois campos. Gere uma com `openssl rand -hex 24`. Gere também um valor para `JWT_SECRET` com `openssl rand -hex 32`. Inicie o PostgreSQL com `docker compose up -d` e aplique a estrutura com `npm run db:migrate`.
-
-Crie a primeira conta de acesso pelo terminal. O comando abaixo lê a senha sem mostrá-la na tela:
-
-```bash
-read -r -p "E-mail: " NEW_USER_EMAIL
-read -r -s -p "Senha (mínimo 12 caracteres): " NEW_USER_PASSWORD
-printf '\n'
-export NEW_USER_EMAIL NEW_USER_PASSWORD
-npm run users:create
-unset NEW_USER_EMAIL NEW_USER_PASSWORD
-```
-
-Depois, inicie a API com `npm run dev`. `GET /health` e `POST /auth/login` são públicos; produtos, estoque e pedidos exigem um token Bearer obtido no login. O token expira em 15 minutos.
-
-## Criar a versão compilada
-
-```bash
+npm test
 npm run build
-npm start
 ```
 
-## Executar em um servidor com Docker
+O teste de integração PostgreSQL pode ser executado com `npm run test:integration` quando `TEST_DATABASE_URL` aponta para um banco migrado de testes. Ele cria e remove registros temporários.
 
-O `Dockerfile` gera uma imagem de produção com dependências de runtime e executa como usuário sem privilégios. O Compose de produção mantém o PostgreSQL em uma rede interna e publica a API apenas em `127.0.0.1:3001`, para um proxy HTTPS no mesmo servidor poder encaminhar as requisições.
+## Contêiner de produção
 
-Depois de configurar `.env` com senhas aleatórias (a senha PostgreSQL deve ser hexadecimal, conforme a seção anterior), prepare o banco e a conta:
+O `Dockerfile` gera uma imagem multi-stage e roda como usuário sem privilégios. O Compose mantém o banco sem porta pública e publica a API no loopback do servidor. Os passos de migração, criação de conta e inicialização estão em [`compose.production.yaml`](compose.production.yaml) e no guia de arquitetura.
 
-```bash
-docker compose -f compose.production.yaml run --rm api npm run db:migrate:prod
-read -r -p "E-mail: " NEW_USER_EMAIL
-read -r -s -p "Senha (mínimo 12 caracteres): " NEW_USER_PASSWORD
-printf '\n'
-export NEW_USER_EMAIL NEW_USER_PASSWORD
-docker compose -f compose.production.yaml run --rm api npm run users:create:prod
-unset NEW_USER_EMAIL NEW_USER_PASSWORD
-```
+Este é um projeto de demonstração, sem clientes, pagamento ou interface de loja. O Compose não configura backups; não use dados reais sem preparar backups e HTTPS.
 
-Inicie os serviços:
+## Links
 
-```bash
-docker compose -f compose.production.yaml up -d
-```
-
-O endereço publicado fica local por padrão. Para acesso público, configure um proxy HTTPS no servidor. O Compose mantém os dados do PostgreSQL em um volume, mas não configura backups; faça backups antes de usar dados reais.
+- [Portfólio](https://alwisgabriel.vercel.app)
+- [Arquitetura detalhada](docs/architecture.md)
+- [Repositório no GitHub](https://github.com/alwisgabriel/api-estoque)
