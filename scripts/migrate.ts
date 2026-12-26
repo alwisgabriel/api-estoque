@@ -13,6 +13,7 @@ const migrations = [
   "001_create_products.sql",
   "002_create_stock_movements.sql",
   "003_create_orders.sql",
+  "004_add_order_cancellation.sql",
 ];
 
 try {
