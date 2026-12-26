@@ -44,13 +44,14 @@ Um pedido recebe de 1 a 50 produtos distintos, com quantidade de até 1.000 unid
 
 Ao criar o pedido, o repositório bloqueia as linhas de produto em ordem estável, valida existência, status ativo e saldo. Se qualquer item falhar, a transação é desfeita inteira. Se todos passarem, grava cabeçalho e itens do pedido e registra uma saída de estoque ligada ao pedido. A criação do pedido e a baixa do estoque confirmam juntas ou não confirmam.
 
-Pedidos são imutáveis neste MVP. Ainda não há cancelamento, devolução, cliente ou pagamento. Uma futura devolução deve ser um caso de uso explícito que gere entradas de estoque e preserve o histórico.
+Pedidos começam com status `CONFIRMED`. O cancelamento muda o status para `CANCELLED`, registra quando ocorreu e cria movimentações de entrada vinculadas ao pedido. A rota bloqueia o pedido durante a transação; chamadas repetidas retornam o estado cancelado sem devolver unidades outra vez. Ainda não há cliente, pagamento ou cancelamento parcial.
 
 | Método e endereço | Resultado |
 | --- | --- |
 | `POST /orders` | Cria pedido e baixa estoque na mesma transação. |
 | `GET /orders?limit=50` | Lista resumos recentes; limite de 1 a 100. |
 | `GET /orders/:orderId` | Retorna pedido e itens com preços registrados. |
+| `POST /orders/:orderId/cancel` | Cancela o pedido e repõe todas as unidades em uma transação. |
 
 ## Fluxo de uma saída
 
@@ -77,6 +78,34 @@ sequenceDiagram
         Repo-->>S: saldo insuficiente
         S-->>R: conflito de estoque
         R-->>C: 409 Conflict
+    end
+```
+
+## Fluxo de cancelamento
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant R as Rota HTTP
+    participant S as Serviço de pedidos
+    participant Repo as Repositório PostgreSQL
+    participant DB as PostgreSQL
+    C->>R: POST /orders/:orderId/cancel
+    R->>S: solicita cancelamento
+    S->>Repo: cancela pedido
+    Repo->>DB: bloqueia pedido
+    alt pedido confirmado
+        Repo->>DB: bloqueia produtos em ordem estável
+        Repo->>DB: registra entradas de devolução
+        Repo->>DB: atualiza status e horário
+        Repo->>DB: COMMIT
+        R-->>C: 200 CANCELLED
+    else pedido já cancelado
+        Repo->>DB: ROLLBACK sem novas movimentações
+        R-->>C: 200 CANCELLED
+    else pedido inexistente
+        Repo->>DB: ROLLBACK
+        R-->>C: 404 Not Found
     end
 ```
 
@@ -125,6 +154,6 @@ O fluxo de dependências aponta para dentro: a rota depende do serviço e o serv
 
 ## Estado atual e próximos módulos
 
-A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação e consulta de pedidos, além de `GET /health`.
+A implementação atual tem cadastro e listagem de produtos, movimentações de entrada e saída, consulta do saldo e histórico, criação, consulta, listagem e cancelamento de pedidos, além de `GET /health`.
 
-Ordem prevista: completar o ciclo de vida do pedido (cancelamento/devolução), ampliar filtros e paginação, adicionar testes automatizados e então preparar publicação.
+Ordem prevista: ampliar filtros e paginação, adicionar testes automatizados e então preparar publicação.
