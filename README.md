@@ -1,0 +1,22 @@
+# API de estoque e pedidos
+
+Projeto de aprendizagem para organizar produtos, registrar movimentações de estoque e validar pedidos.
+
+## Arquitetura
+
+O desenho da arquitetura, o papel de cada camada e o fluxo de uma requisição estão em [`docs/architecture.md`](docs/architecture.md). O diagrama visual está em [`docs/architecture.svg`](docs/architecture.svg).
+
+## Iniciar em desenvolvimento
+
+```bash
+npm run dev
+```
+
+O servidor inicia em `http://127.0.0.1:3001`. A primeira rota, `GET /health`, responde com `{ "status": "ok" }` para indicar que a API está em execução.
+
+## Criar a versão compilada
+
+```bash
+npm run build
+npm start
+```
