@@ -21,6 +21,7 @@ export const orderListQuerySchema = z.object({
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type OrderItemInput = CreateOrderInput["items"][number];
+export type OrderStatus = "CONFIRMED" | "CANCELLED";
 
 export type OrderItem = OrderItemInput & {
   name: string;
@@ -31,8 +32,10 @@ export type OrderItem = OrderItemInput & {
 
 export type OrderSummary = {
   id: string;
+  status: OrderStatus;
   totalInCents: number;
   createdAt: string;
+  cancelledAt: string | null;
 };
 
 export type Order = OrderSummary & { items: OrderItem[] };

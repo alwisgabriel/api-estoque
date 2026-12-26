@@ -70,4 +70,18 @@ export async function orderRoutes(app: FastifyInstance, options: OrderRoutesOpti
     }
     return order;
   });
+
+  app.post<{ Params: { orderId: string } }>("/orders/:orderId/cancel", async (request, reply) => {
+    const orderId = orderIdSchema.safeParse(request.params.orderId);
+    if (!orderId.success) {
+      return reply.code(400).send({ error: "INVALID_ORDER_ID", message: "Informe um ID de pedido válido." });
+    }
+
+    const result = await service.cancel(orderId.data);
+    if (result.status === "not_found") {
+      return reply.code(404).send({ error: "ORDER_NOT_FOUND", message: "Pedido não encontrado." });
+    }
+
+    return reply.code(200).send(result.order);
+  });
 }

@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
-import type { CreateOrderInput, Order, OrderItem, OrderSummary } from "./order.js";
-import type { CreateOrderResult, OrderRepository } from "./order-repository.js";
+import type { CreateOrderInput, Order, OrderItem, OrderStatus, OrderSummary } from "./order.js";
+import type { CancelOrderResult, CreateOrderResult, OrderRepository } from "./order-repository.js";
 
 type ProductRow = {
   id: string;
@@ -10,7 +10,13 @@ type ProductRow = {
   active: boolean;
 };
 
-type OrderRow = { id: string; total_in_cents: string; created_at: Date };
+type OrderRow = {
+  id: string;
+  status: OrderStatus;
+  total_in_cents: string;
+  created_at: Date;
+  cancelled_at: Date | null;
+};
 type OrderItemRow = {
   product_id: string;
   product_name: string;
@@ -23,8 +29,10 @@ type OrderItemRow = {
 function toSummary(row: OrderRow): OrderSummary {
   return {
     id: row.id,
+    status: row.status,
     totalInCents: Number(row.total_in_cents),
     createdAt: row.created_at.toISOString(),
+    cancelledAt: row.cancelled_at?.toISOString() ?? null,
   };
 }
 
@@ -99,7 +107,7 @@ export class PostgresOrderRepository implements OrderRepository {
       const orderResult = await client.query<OrderRow>(`
         INSERT INTO orders (total_in_cents)
         VALUES ($1)
-        RETURNING id, total_in_cents, created_at
+        RETURNING id, status, total_in_cents, created_at, cancelled_at
       `, [totalInCents]);
       const orderRow = orderResult.rows[0];
       if (!orderRow) throw new Error("O banco não retornou o pedido criado.");
@@ -144,7 +152,7 @@ export class PostgresOrderRepository implements OrderRepository {
 
   async list(limit: number): Promise<OrderSummary[]> {
     const result = await this.pool.query<OrderRow>(`
-      SELECT id, total_in_cents, created_at
+      SELECT id, status, total_in_cents, created_at, cancelled_at
       FROM orders
       ORDER BY created_at DESC, id DESC
       LIMIT $1
@@ -154,7 +162,7 @@ export class PostgresOrderRepository implements OrderRepository {
 
   async getById(orderId: string): Promise<Order | null> {
     const result = await this.pool.query<OrderRow>(`
-      SELECT id, total_in_cents, created_at
+      SELECT id, status, total_in_cents, created_at, cancelled_at
       FROM orders
       WHERE id = $1
     `, [orderId]);
@@ -170,5 +178,68 @@ export class PostgresOrderRepository implements OrderRepository {
     `, [orderId]);
 
     return { ...toSummary(orderRow), items: items.rows.map(toItem) };
+  }
+
+  async cancel(orderId: string): Promise<CancelOrderResult> {
+    const client = await this.pool.connect();
+
+    try {
+      await client.query("BEGIN");
+      const orderResult = await client.query<OrderRow>(`
+        SELECT id, status, total_in_cents, created_at, cancelled_at
+        FROM orders
+        WHERE id = $1
+        FOR UPDATE
+      `, [orderId]);
+      const orderRow = orderResult.rows[0];
+
+      if (!orderRow) {
+        await client.query("ROLLBACK");
+        return { status: "not_found" };
+      }
+
+      const itemsResult = await client.query<OrderItemRow>(`
+        SELECT product_id, product_name, product_sku, quantity,
+               unit_price_in_cents, line_total_in_cents
+        FROM order_items
+        WHERE order_id = $1
+        ORDER BY product_id
+      `, [orderId]);
+      const items = itemsResult.rows.map(toItem);
+
+      if (orderRow.status === "CONFIRMED") {
+        // Use the same stable product lock order as order creation and stock operations.
+        for (const item of items) {
+          await client.query("SELECT id FROM products WHERE id = $1 FOR UPDATE", [item.productId]);
+        }
+
+        for (const item of items) {
+          await client.query(`
+            INSERT INTO stock_movements (product_id, type, quantity, order_id)
+            VALUES ($1, 'IN', $2, $3)
+          `, [item.productId, item.quantity, orderId]);
+        }
+
+        const updated = await client.query<OrderRow>(`
+          UPDATE orders
+          SET status = 'CANCELLED', cancelled_at = NOW()
+          WHERE id = $1
+          RETURNING id, status, total_in_cents, created_at, cancelled_at
+        `, [orderId]);
+        const updatedOrder = updated.rows[0];
+        if (!updatedOrder) throw new Error("O banco não retornou o pedido cancelado.");
+
+        await client.query("COMMIT");
+        return { status: "cancelled", order: { ...toSummary(updatedOrder), items } };
+      }
+
+      await client.query("ROLLBACK");
+      return { status: "cancelled", order: { ...toSummary(orderRow), items } };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

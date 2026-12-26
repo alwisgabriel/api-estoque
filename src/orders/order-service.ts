@@ -1,5 +1,5 @@
 import type { CreateOrderInput, Order, OrderSummary } from "./order.js";
-import type { CreateOrderResult, OrderRepository } from "./order-repository.js";
+import type { CancelOrderResult, CreateOrderResult, OrderRepository } from "./order-repository.js";
 
 export class OrderService {
   constructor(private readonly repository: OrderRepository) {}
@@ -14,5 +14,9 @@ export class OrderService {
 
   getById(orderId: string): Promise<Order | null> {
     return this.repository.getById(orderId);
+  }
+
+  cancel(orderId: string): Promise<CancelOrderResult> {
+    return this.repository.cancel(orderId);
   }
 }
