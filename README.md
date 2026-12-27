@@ -1,4 +1,4 @@
-# Entre Prateleiras — API de Estoque e Pedidos
+ API de Estoque e Pedidos
 
 API REST para pequenos comércios, construída como projeto de portfólio e aprendizagem. O foco do MVP é manter o saldo consistente enquanto produtos recebem movimentações e pedidos são criados ou cancelados.
 
